@@ -1,0 +1,49 @@
+server:
+  port: 8761
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: eureka-server
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+eureka:
+  instance:
+    hostname: localhost
+    prefer-ip-address: false
+    status-page-url: http://localhost:8761/actuator/info
+    health-check-url: http://localhost:8761/actuator/health
+  client:
+    registerWithEureka: false
+    fetchRegistry: false
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+  server:
+    enableSelfPreservation: true
+    evictionIntervalTimerInMs: 60000
+    minAvailableInstancesForEviction: 1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    root: WARN
+    com.netflix.eureka: INFO
+    org.springframework.cloud: INFO
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss} [%-15thread] %-5level %-50logger{50} - %msg%n'

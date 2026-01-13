@@ -1,0 +1,150 @@
+package com.hotel.hotel.controller;
+
+import com.hotel.hotel.dto.HotelDTO;
+import com.hotel.hotel.dto.HotelStatisticsDTO;
+import com.hotel.hotel.dto.RoomDTO;
+import com.hotel.hotel.service.HotelService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/hotels")
+@RequiredArgsConstructor
+@Tag(name = "Hotel Management", description = "Hotel and room management APIs")
+@SecurityRequirement(name = "bearerAuth")
+public class HotelController {
+
+    private final HotelService hotelService;
+
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Create a new hotel")
+    public ResponseEntity<HotelDTO> createHotel(@Valid @RequestBody HotelDTO hotelDTO) {
+        HotelDTO created = hotelService.createHotel(hotelDTO);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Get all hotels")
+    public ResponseEntity<List<HotelDTO>> getAllHotels() {
+        return ResponseEntity.ok(hotelService.getAllHotels());
+    }
+
+    @GetMapping("/paged")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Get hotels with pagination")
+    public ResponseEntity<Page<HotelDTO>> getHotelsPaged(
+            @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(hotelService.getHotels(pageable));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Get hotel by ID")
+    public ResponseEntity<HotelDTO> getHotelById(@PathVariable Long id) {
+        return ResponseEntity.ok(hotelService.getHotelById(id));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Update hotel")
+    public ResponseEntity<HotelDTO> updateHotel(
+            @PathVariable Long id,
+            @Valid @RequestBody HotelDTO hotelDTO) {
+        return ResponseEntity.ok(hotelService.updateHotel(id, hotelDTO));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Delete hotel")
+    public ResponseEntity<Void> deleteHotel(@PathVariable Long id) {
+        hotelService.deleteHotel(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{hotelId}/rooms")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Get rooms by hotel ID")
+    public ResponseEntity<List<RoomDTO>> getRoomsByHotel(@PathVariable Long hotelId) {
+        return ResponseEntity.ok(hotelService.getRoomsByHotel(hotelId));
+    }
+
+    @PostMapping("/rooms")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Create a new room")
+    public ResponseEntity<RoomDTO> createRoom(@Valid @RequestBody RoomDTO roomDTO) {
+        RoomDTO created = hotelService.createRoom(roomDTO);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping("/rooms/available")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Get available rooms for dates")
+    public ResponseEntity<List<RoomDTO>> getAvailableRooms(
+            @RequestParam Long hotelId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        List<RoomDTO> rooms = hotelService.getAvailableRooms(hotelId, startDate, endDate);
+        return ResponseEntity.ok(rooms);
+    }
+
+    @GetMapping("/rooms/recommend")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Get recommended rooms (sorted by times_booked)")
+    public ResponseEntity<List<RoomDTO>> getRecommendedRooms() {
+        List<RoomDTO> rooms = hotelService.getRecommendedRooms();
+        return ResponseEntity.ok(rooms);
+    }
+
+    @GetMapping("/rooms/{id}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Get room by ID")
+    public ResponseEntity<RoomDTO> getRoomById(@PathVariable Long id) {
+        return ResponseEntity.ok(hotelService.getRoomById(id));
+    }
+
+    @PutMapping("/rooms/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Update room")
+    public ResponseEntity<RoomDTO> updateRoom(
+            @PathVariable Long id,
+            @Valid @RequestBody RoomDTO roomDTO) {
+        return ResponseEntity.ok(hotelService.updateRoom(id, roomDTO));
+    }
+
+    @DeleteMapping("/rooms/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Delete room")
+    public ResponseEntity<Void> deleteRoom(@PathVariable Long id) {
+        hotelService.deleteRoom(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/statistics")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Get hotel statistics")
+    public ResponseEntity<HotelStatisticsDTO> getStatistics(
+            @RequestParam(required = false) Long hotelId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+
+        HotelStatisticsDTO stats = hotelService.getStatistics(hotelId, fromDate, toDate);
+        return ResponseEntity.ok(stats);
+    }
+}

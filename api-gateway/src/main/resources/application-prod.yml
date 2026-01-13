@@ -1,0 +1,163 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      routes:
+        # Booking Service Routes
+        - id: booking-create
+          uri: lb://booking-service
+          predicates:
+            - Path=/api/bookings
+            - Method=POST
+          filters:
+            - RewritePath=/api/bookings, /api/bookings
+        
+        - id: booking-list
+          uri: lb://booking-service
+          predicates:
+            - Path=/api/bookings
+            - Method=GET
+          filters:
+            - RewritePath=/api/bookings, /api/bookings
+        
+        - id: booking-detail
+          uri: lb://booking-service
+          predicates:
+            - Path=/api/bookings/**
+            - Method=GET,DELETE
+          filters:
+            - RewritePath=/api/bookings/(?<id>.*), /api/bookings/$\{id}
+        
+        - id: booking-statistics
+          uri: lb://booking-service
+          predicates:
+            - Path=/api/bookings/statistics/**
+          filters:
+            - RewritePath=/api/bookings/(?<path>.*), /$\{path}
+        
+        # Authentication Routes
+        - id: auth-register
+          uri: lb://booking-service
+          predicates:
+            - Path=/auth/register
+            - Method=POST
+          filters:
+            - RewritePath=/auth/register, /auth/register
+        
+        - id: auth-login
+          uri: lb://booking-service
+          predicates:
+            - Path=/auth/login
+            - Method=POST
+          filters:
+            - RewritePath=/auth/login, /auth/login
+        
+        - id: auth-user
+          uri: lb://booking-service
+          predicates:
+            - Path=/auth/user
+            - Method=GET,PUT,DELETE,PATCH
+          filters:
+            - RewritePath=/auth/(?<path>.*), /auth/$\{path}
+        
+        - id: auth-refresh
+          uri: lb://booking-service
+          predicates:
+            - Path=/auth/refresh
+            - Method=POST
+          filters:
+            - RewritePath=/auth/refresh, /auth/refresh
+        
+        # Hotel Service Routes
+        - id: hotels
+          uri: lb://hotel-service
+          predicates:
+            - Path=/api/hotels/**
+          filters:
+            - RewritePath=/api/hotels/(?<path>.*), /api/hotels/$\{path}
+        
+        - id: rooms
+          uri: lb://hotel-service
+          predicates:
+            - Path=/api/rooms/**
+          filters:
+            - RewritePath=/api/rooms/(?<path>.*), /api/rooms/$\{path}
+        
+        # Swagger/OpenAPI Routes
+        - id: swagger-ui
+          uri: lb://booking-service
+          predicates:
+            - Path=/swagger-ui/**,/swagger-ui.html
+        
+        - id: api-docs-booking
+          uri: lb://booking-service
+          predicates:
+            - Path=/v3/api-docs/booking-service
+        
+        - id: api-docs-hotel
+          uri: lb://hotel-service
+          predicates:
+            - Path=/v3/api-docs/hotel-service
+      
+      httpclient:
+        connect-timeout: 2000
+        response-timeout: 10000
+      
+      default-filters:
+        - name: RequestRateLimiter
+          args:
+            redis-rate-limiter:
+              replenishRate: 100
+              burstCapacity: 200
+            key-resolver: "#{@ipAddressKeyResolver}"
+        - AddRequestHeader=X-Request-ID, ${spring.application.name}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: false
+    fetch-registry: true
+    enabled: true
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    root: WARN
+    org.springframework.cloud.gateway: INFO
+    com.hotel.gateway: DEBUG
+    org.springframework.security: WARN
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss} [%-15thread] %-5level %-50logger{50} - %msg%n'
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Booking Service
+        url: /v3/api-docs/booking-service
+      - name: Hotel Service
+        url: /v3/api-docs/hotel-service
+    path: /swagger-ui.html

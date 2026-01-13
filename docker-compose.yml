@@ -1,0 +1,107 @@
+version: '3.8'
+
+services:
+  # Eureka Service Discovery
+  eureka-server:
+    container_name: eureka-server
+    build:
+      context: .
+      dockerfile: Dockerfile.build
+      target: eureka
+    ports:
+      - "8761:8761"
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+    networks:
+      - hotel-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # API Gateway
+  api-gateway:
+    container_name: api-gateway
+    build:
+      context: .
+      dockerfile: Dockerfile.build
+      target: api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: "mySecretKeyForJWTGenerationInHotelBookingSystem123456789"
+    networks:
+      - hotel-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Booking Service
+  booking-service:
+    container_name: booking-service
+    build:
+      context: .
+      dockerfile: Dockerfile.build
+      target: booking-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: "mySecretKeyForJWTGenerationInHotelBookingSystem123456789"
+      SPRING_DATASOURCE_URL: "jdbc:h2:mem:bookingDB;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
+    networks:
+      - hotel-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Hotel Management Service
+  hotel-service:
+    container_name: hotel-service
+    build:
+      context: .
+      dockerfile: Dockerfile.build
+      target: hotel-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8761/eureka/"
+      JWT_SECRET: "mySecretKeyForJWTGenerationInHotelBookingSystem123456789"
+      SPRING_DATASOURCE_URL: "jdbc:h2:mem:hotelDB;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
+    networks:
+      - hotel-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  hotel-network:
+    driver: bridge
+
+volumes:
+  eureka-data:
+    driver: local

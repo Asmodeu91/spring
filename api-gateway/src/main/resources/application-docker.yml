@@ -1,0 +1,76 @@
+spring:
+  cloud:
+    config:
+      uri: http://config-server:8888
+    gateway:
+      routes:
+        - id: booking-service
+          uri: lb://BOOKING-SERVICE
+          predicates:
+            - Path=/api/bookings/**, /api/auth/**, /api/users/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RateLimitFilter
+              args:
+                key-resolver: "#{@userKeyResolver}"
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: bookingService
+                fallbackUri: forward:/fallback/booking
+            - RewritePath=/api/(?<segment>.*), /$\{segment}
+
+        - id: hotel-service
+          uri: lb://HOTEL-SERVICE
+          predicates:
+            - Path=/api/hotels/**, /api/rooms/**
+          filters:
+            - name: JwtAuthenticationFilter
+            - name: RateLimitFilter
+              args:
+                key-resolver: "#{@userKeyResolver}"
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                redis-rate-limiter.requestedTokens: 1
+            - name: CircuitBreaker
+              args:
+                name: hotelService
+                fallbackUri: forward:/fallback/hotel
+            - RewritePath=/api/(?<segment>.*), /$\{segment}
+
+        - id: hotel-service-internal
+          uri: lb://HOTEL-SERVICE
+          predicates:
+            - Path=/internal/rooms/**
+          filters:
+            - StripPrefix=1
+            - name: RateLimitFilter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 50
+                redis-rate-limiter.burstCapacity: 100
+                redis-rate-limiter.requestedTokens: 1
+
+        # Глобальный rate limiting
+        - id: global-rate-limit
+          uri: lb://BOOKING-SERVICE
+          predicates:
+            - Path=/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 100
+                redis-rate-limiter.burstCapacity: 200
+                redis-rate-limiter.requestedTokens: 1
+
+  redis:
+    host: redis
+    password: redispassword
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
